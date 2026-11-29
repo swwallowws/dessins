@@ -20,6 +20,14 @@ mod web;
 #[cfg(target_arch = "wasm32")]
 use web as platform;
 
+/// A drawing's ready-made mic preset either starts (listening began) or undoes itself
+/// (listening stopped).
+#[derive(Clone, Copy)]
+pub enum PresetStep {
+    Start(Time<Virtual>),
+    Stop,
+}
+
 /// What a platform input is doing.
 pub enum Status {
     Starting,

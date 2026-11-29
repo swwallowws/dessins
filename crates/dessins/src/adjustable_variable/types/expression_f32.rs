@@ -1,4 +1,7 @@
-use crate::adjustable_variable::{AdjustableVariable, UpdateVariableParams};
+use crate::{
+    adjustable_variable::{AdjustableVariable, UpdateVariableParams},
+    mic::PresetStep,
+};
 use bevy::reflect::Reflect;
 use evalexpr::{ContextWithMutableVariables, HashMapContext};
 use nannou::prelude::*;
@@ -13,6 +16,9 @@ pub struct ExpressionF32 {
     default_expr: String,
     // the last expression that evaluated, used while `expr` doesn't
     last_valid_expr: String,
+    // a ready-made mic preset's text and the text it replaced, to undo it when listening stops
+    before_mic_preset: Option<String>,
+    mic_preset_expr: Option<String>,
     ctx: Context,
     ctx_ext: HashMap<String, ()>,
     value: f32,
@@ -32,6 +38,8 @@ impl ExpressionF32 {
     ) -> Self {
         Self {
             last_valid_expr: expr.clone(),
+            before_mic_preset: None,
+            mic_preset_expr: None,
             expr,
             default_expr,
             ctx,
@@ -65,6 +73,41 @@ impl ExpressionF32 {
 
     pub fn default_expr(&self) -> &str {
         &self.default_expr
+    }
+
+    pub fn expr(&self) -> &str {
+        &self.expr
+    }
+
+    /// A drawing's ready-made mic preset. Start: the expression swells with a sound value,
+    /// `(expr) * (1 + amount * mic_…)`, so silence leaves it as it was; one that already uses
+    /// the microphone is left as the user wrote it. Stop: the text from before, unless the user
+    /// has edited it since. Returns whether it acted.
+    pub fn mic_preset(&mut self, step: PresetStep, key: &str, amount: f32) -> bool {
+        match step {
+            PresetStep::Start(_) => {
+                if self.expr.contains("mic_") {
+                    return false;
+                }
+                let applied = format!("({}) * (1 + {amount} * {key})", self.expr);
+                self.before_mic_preset = Some(std::mem::replace(&mut self.expr, applied.clone()));
+                self.mic_preset_expr = Some(applied);
+                true
+            }
+            PresetStep::Stop => {
+                let (Some(before), Some(applied)) =
+                    (self.before_mic_preset.take(), self.mic_preset_expr.take())
+                else {
+                    return false;
+                };
+                if self.expr != applied {
+                    return false;
+                }
+                self.expr = before.clone();
+                self.last_valid_expr = before;
+                true
+            }
+        }
     }
 
     /// The typed text doesn't evaluate. A valid edit that hasn't been applied yet (the user

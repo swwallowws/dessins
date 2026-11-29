@@ -15,6 +15,9 @@ pub struct MicFollow {
     sensitivity: f32,
     min: f32,
     max: f32,
+    // set by a drawing's ready-made mic preset, which undoes itself when listening stops;
+    // a mic curve the user picked stays
+    preset: bool,
 }
 
 impl MicFollow {
@@ -25,7 +28,24 @@ impl MicFollow {
             sensitivity: *values.get("sensitivity").unwrap_or(&1.0),
             min: *values.get("min").unwrap_or(&0.0),
             max: *values.get("max").unwrap_or(&1.0),
+            preset: false,
         }
+    }
+
+    /// A drawing's ready-made preset: follows `source` from `rest` (silence) to `loudest`.
+    pub fn preset(source: MicSource, rest: f32, loudest: f32) -> Self {
+        Self {
+            source,
+            sensitivity: 1.0,
+            min: rest,
+            max: loudest,
+            preset: true,
+        }
+    }
+
+    /// Where a preset rests in silence; None for a mic curve the user picked.
+    pub fn preset_rest(&self) -> Option<f32> {
+        self.preset.then_some(self.min)
     }
 
     pub fn source(&self) -> MicSource {

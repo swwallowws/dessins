@@ -70,6 +70,32 @@ impl Animation {
         }
     }
 
+    /// A drawing's ready-made mic preset: follows the microphone from `rest` in silence to
+    /// `loudest`, and undoes itself when listening stops.
+    pub fn mic_preset(time: Time<Virtual>, source: MicSource, rest: f32, loudest: f32) -> Self {
+        Animation {
+            start_time: time.elapsed_secs_f64(),
+            variant: AnimationVariant::Mic(MicFollow::preset(source, rest, loudest)),
+            values: HashMap::from([
+                ("frequency".to_string(), 0.1),
+                ("min".to_string(), rest.min(loudest)),
+                ("max".to_string(), rest.max(loudest)),
+            ]),
+        }
+    }
+
+    pub fn follows_mic(&self) -> bool {
+        matches!(self.variant, AnimationVariant::Mic(_))
+    }
+
+    /// Where a ready-made mic preset rests; None for anything the user set up.
+    pub fn mic_preset_rest(&self) -> Option<f32> {
+        match &self.variant {
+            AnimationVariant::Mic(follow) => follow.preset_rest(),
+            _ => None,
+        }
+    }
+
     fn elapsed(&self, time: Time<Virtual>) -> f64 {
         time.elapsed_secs_f64() - self.start_time
     }
@@ -283,6 +309,17 @@ mod tests {
 
         let value = animation.calculate(now, &hearing(MicSource::High, 0.2));
         assert!(close(value, MIN + 0.6 * (MAX - MIN)), "{value}");
+    }
+
+    #[test]
+    fn only_a_preset_undoes_itself_a_mic_curve_the_user_picked_stays() {
+        let now = time_at(1.0);
+        let preset = Animation::mic_preset(now, MicSource::Bass, 10.0, 50.0);
+        assert_eq!(preset.mic_preset_rest(), Some(10.0));
+
+        let mut picked = animation(Variant::Sin, 0.0, now);
+        picked.set_curve(Curve::Mic(MicSource::Bass), now, &quiet());
+        assert_eq!(picked.mic_preset_rest(), None);
     }
 
     #[test]
