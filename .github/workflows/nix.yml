@@ -1,0 +1,34 @@
+name: Nix build
+
+# The deploy builds with Nix. A change to the dependencies or the flake can break that build in
+# ways cargo doesn't see (a git dependency's hash, say), so those pull requests also build the
+# web version with Nix, as the deploy will.
+on:
+  pull_request:
+    paths:
+      - Cargo.lock
+      - Cargo.toml
+      - crates/*/Cargo.toml
+      - flake.nix
+      - flake.lock
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nix-build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Build WASM with Nix
+        run: nix build .#wasm
