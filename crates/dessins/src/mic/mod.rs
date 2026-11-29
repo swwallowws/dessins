@@ -3,10 +3,12 @@
 
 use crate::adjustable_variable::types::Context;
 use analysis::{Analyzer, Features};
+use auto_level::AutoLevel;
 use bevy::reflect::Reflect;
 use nannou::prelude::*;
 
 pub mod analysis;
+mod auto_level;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop;
@@ -104,6 +106,10 @@ pub struct Mic {
     sensitivity: f32,
     error: Option<String>,
     silent_frames: u32,
+    // scale the values to the sound actually heard (on by default: the raw values barely move
+    // for ordinary speech)
+    auto: bool,
+    auto_level: AutoLevel,
 }
 
 impl Default for Mic {
@@ -115,6 +121,8 @@ impl Default for Mic {
             sensitivity: 1.0,
             error: None,
             silent_frames: 0,
+            auto: true,
+            auto_level: AutoLevel::default(),
         }
     }
 }
@@ -153,8 +161,19 @@ impl Mic {
         ui.add(egui::Label::new(text).truncate());
 
         let listening = matches!(status, Some(Status::Listening));
-        let level = if listening { self.scaled(MicSource::Level) } else { 0.0 };
-        ui.add(egui::ProgressBar::new(level).desired_width(160.0));
+
+        // every sound value as a bar, always there (empty while off) so nothing moves
+        egui::Grid::new("mic values").num_columns(2).show(ui, |ui| {
+            for source in MicSource::ALL {
+                let value = if listening { self.scaled(source) } else { 0.0 };
+                ui.label(source.name());
+                ui.add(egui::ProgressBar::new(value).desired_width(110.0));
+                ui.end_row();
+            }
+        });
+
+        ui.checkbox(&mut self.auto, "auto level")
+            .on_hover_text("scale the values to the sound heard, so quiet speech moves sliders as far as loud music");
 
         ui.label("sensitivity");
         ui.add(egui::Slider::new(&mut self.sensitivity, 0.1..=5.0).suffix("×"));
@@ -183,6 +202,7 @@ impl Mic {
     fn start(&mut self) {
         self.error = None;
         self.analyzer = Analyzer::default();
+        self.auto_level = AutoLevel::default();
         self.features = Features::default();
         self.silent_frames = 0;
         match platform::Input::start() {
@@ -222,9 +242,12 @@ impl Mic {
                     } else {
                         self.silent_frames = 0;
                     }
-                    self.features =
+                    let raw =
                         self.analyzer
                             .analyze(&frame.spectrum_db, &frame.samples, frame.sample_rate);
+                    // the auto level keeps learning while off, so turning it on is immediate
+                    let leveled = self.auto_level.apply(raw);
+                    self.features = if self.auto { leveled } else { raw };
                 }
             }
             Status::Starting => {}

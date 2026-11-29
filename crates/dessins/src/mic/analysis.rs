@@ -23,7 +23,7 @@ pub struct Features {
 }
 
 impl Features {
-    fn map(self, other: Features, f: impl Fn(f32, f32) -> f32) -> Features {
+    pub fn map(self, other: Features, f: impl Fn(f32, f32) -> f32) -> Features {
         Features {
             level: f(self.level, other.level),
             bass: f(self.bass, other.bass),
