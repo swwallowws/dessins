@@ -5,6 +5,11 @@ on:
     branches:
       - main
 
+# merges in a row: the newest replaces a deploy still building, so the site ends on main
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest

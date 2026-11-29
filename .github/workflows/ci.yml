@@ -3,19 +3,36 @@ name: Build for WASM
 on:
   pull_request:
 
+# a newer push to the same pull request replaces a running check
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Nix
-        uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
+      - name: Install the libraries the desktop build links (sound, input, windows)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev
 
-      - name: Build WASM with Nix
-        run: nix build .#wasm
+      - name: Install Rust with the web target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      # keeps compiled dependencies between runs: the slow part of every build
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check the web build compiles
+        run: cargo check --bin dessins --target wasm32-unknown-unknown
+
+      - name: Run the unit tests
+        run: cargo test -p dessins --lib
