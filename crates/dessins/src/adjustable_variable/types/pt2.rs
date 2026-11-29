@@ -1,6 +1,7 @@
 use crate::{
     adjustable_variable::{AdjustableVariable, UpdateVariableParams},
     animation::{Animation, AnimationVariant},
+    mic::{MicSource, PresetStep},
     shapes::NP,
     ui::add_float_position,
 };
@@ -35,6 +36,33 @@ impl Pt2 {
 
     pub fn set_value(&mut self, value: Point2) {
         self.value = value;
+    }
+
+    /// A drawing's ready-made mic preset on y. Start: the point moves up (or down, near the
+    /// top) with the microphone by `share` of the canvas, from where it is in silence; left
+    /// alone when y already animates. Stop: back where it rested. Returns whether it acted.
+    pub fn mic_preset_y(&mut self, step: PresetStep, source: MicSource, share: f32) -> bool {
+        match step {
+            PresetStep::Start(time) => {
+                if self.animation.y.is_some() {
+                    return false;
+                }
+                let edge = NP as f32;
+                let span = share * 2.0 * edge;
+                let y = self.value.y;
+                let loudest = if y + span <= edge { y + span } else { (y - span).max(-edge) };
+                self.animation.y = Some(Animation::mic_preset(time, source, y, loudest));
+                true
+            }
+            PresetStep::Stop => match self.animation.y.as_ref().and_then(Animation::mic_preset_rest) {
+                Some(rest) => {
+                    self.value.y = rest;
+                    self.animation.y = None;
+                    true
+                }
+                None => false,
+            },
+        }
     }
 }
 
@@ -103,10 +131,10 @@ fn update(
 
     if let Some(ref mut animation) = animation {
         // animate and...
-        *value = animation.calculate(time);
+        *value = animation.calculate(time, osc_ctx);
 
         // ... add animation params UI elements
-        animation.update_ui(ui, name, time);
+        animation.update_ui(ui, name, time, osc_ctx);
         changed |= true
     }
 

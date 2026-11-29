@@ -2129,6 +2129,7 @@ dependencies = [
  "bevy",
  "bevy_egui",
  "bevy_nannou",
+ "cpal",
  "evalexpr",
  "js-sys",
  "nannou",
@@ -2136,6 +2137,7 @@ dependencies = [
  "svg",
  "uuid",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

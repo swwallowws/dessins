@@ -73,10 +73,10 @@ impl AdjustableVariable for U32 {
 
         if let Some(ref mut animation) = self.animation {
             // animate and...
-            self.value = animation.calculate(time).round() as u32;
+            self.value = animation.calculate(time, osc_ctx).round() as u32;
 
             // ... add animation params UI elements
-            animation.update_ui(ui, &name, time);
+            animation.update_ui(ui, &name, time, osc_ctx);
             changed |= true
         }
 

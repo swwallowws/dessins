@@ -2,6 +2,7 @@ use crate::{
     adjustable_variable::types::Context,
     dessin_with_variables::{DessinVariant, DessinWithVariables},
     export::add_export_svg_button,
+    mic::{Mic, PresetStep, LISTENING_KEY},
     osc::Osc,
     shapes::{Shapes, WEIGHT},
 };
@@ -12,6 +13,9 @@ use nannou::prelude::*;
 pub struct Model {
     active_dessin: DessinWithVariables,
     osc: Osc,
+    mic: Mic,
+    // the drawing whose controls were last set to follow the microphone, while it listens
+    mic_presets_for: Option<DessinVariant>,
     points: Shapes,
     // TODO: animate
     pub color: Color,
@@ -26,6 +30,8 @@ impl Model {
                 variables: variant.get_variables(),
             },
             osc: Osc::default(),
+            mic: Mic::default(),
+            mic_presets_for: None,
             points: Shapes::new_non_empty(),
             color: Color::srgb(random(), random(), random()),
             export_status: None,
@@ -70,6 +76,28 @@ impl Model {
                 ui.separator();
                 osc_ctx = self.osc.update(ui);
                 ui.separator();
+                // the sound values join the OSC ones: sliders and expressions read both
+                osc_ctx.extend(self.mic.update(ui).iter().map(|(k, v)| (k.clone(), *v)));
+                ui.separator();
+
+                // when listening starts, or the drawing changes while it listens, the drawing's
+                // ready-made controls follow the sound; when it stops they go back to how they
+                // were, so their sliders drag again
+                let listening = osc_ctx.get(LISTENING_KEY).is_some_and(|on| *on > 0.5);
+                let variant = self.active_dessin.variant;
+                if !listening {
+                    if self.mic_presets_for.take() == Some(variant) {
+                        self.active_dessin.variables.mic_preset(PresetStep::Stop);
+                        changed = true;
+                    }
+                } else if self.mic_presets_for != Some(variant) {
+                    self.active_dessin
+                        .variables
+                        .mic_preset(PresetStep::Start(time));
+                    self.mic_presets_for = Some(variant);
+                    changed = true;
+                }
+
                 let res = self.active_dessin.variables.update(ui, &osc_ctx, time);
                 changed |= res.0;
                 color_changed = res.1;

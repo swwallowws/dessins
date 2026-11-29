@@ -1,6 +1,7 @@
 use crate::{
     adjustable_variable::{types::Context, AdjustableVariable, UpdateVariableParams},
     animation::{Animation, AnimationVariant},
+    mic::{MicSource, PresetStep},
     shapes::NP,
     ui::{add_float_length, add_float_pi, add_float_position, float},
 };
@@ -43,6 +44,41 @@ impl F32 {
 
     pub fn set_value(&mut self, value: f32) {
         self.value = value;
+    }
+
+    /// A drawing's ready-made mic preset. Start: follow the microphone from the current value
+    /// (silence) by `share` of the slider's range, upward, or downward when that would leave
+    /// the range; a slider that already animates is left as the user set it. Stop: back to the
+    /// value it rested at, animate unticked, so it drags again. Returns whether it acted.
+    pub fn mic_preset(&mut self, step: PresetStep, source: MicSource, share: f32) -> bool {
+        match step {
+            PresetStep::Start(time) => {
+                if self.animation.is_some() {
+                    return false;
+                }
+                let range = self.variant.get_value_range();
+                let span = share * (range.end() - range.start());
+                let loudest = if self.value + span <= *range.end() {
+                    self.value + span
+                } else {
+                    (self.value - span).max(*range.start())
+                };
+                self.animation = Some(Animation::mic_preset(time, source, self.value, loudest));
+                true
+            }
+            PresetStep::Stop => match self.animation.as_ref().and_then(Animation::mic_preset_rest) {
+                Some(rest) => {
+                    self.value = rest;
+                    self.animation = None;
+                    true
+                }
+                None => false,
+            },
+        }
+    }
+
+    pub fn follows_mic(&self) -> bool {
+        self.animation.as_ref().is_some_and(Animation::follows_mic)
     }
 }
 
@@ -89,10 +125,10 @@ impl F32Variant {
 
         if let Some(ref mut animation) = animation {
             // animate and...
-            *value = animation.calculate(time);
+            *value = animation.calculate(time, osc_ctx);
 
             // ... add animation params UI elements
-            animation.update_ui(ui, &name, time);
+            animation.update_ui(ui, &name, time, osc_ctx);
             changed |= true
         }
 
