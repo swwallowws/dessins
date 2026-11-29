@@ -39,18 +39,20 @@ impl Composition2 {
             ad: self.star_ad.clone(),
         };
 
-        for i in 0..self.n.get_value() {
-            let rr = self.rr.get_value();
-            let r2 = polygon.r.get_value() * rr.powi(i as i32);
-            let r3 = star.r.get_value() * rr.powi(i as i32);
+        let rr = self.rr.get_value();
 
-            polygon.r.set_value(r2);
+        for i in 0..self.n.get_value() {
+            // star i is rr^i the size of the first, measured from the original radii (scaling the
+            // previous star's radius would shrink them by rr^(1+2+…+i))
+            let scale = rr.powi(i as i32);
+            polygon.r.set_value(self.polygon_r.get_value() * scale);
+            star.r.set_value(self.star_r.get_value() * scale);
+
             let polygon_point = polygon.calculate_point(i);
 
             let mut segment = Segment::new();
 
             for j in 0..star.k.get_value() {
-                star.r.set_value(r3);
                 let star_point = star.calculate_point(j);
                 let point = star_point + polygon_point;
                 segment.push(point);
@@ -73,11 +75,37 @@ impl Default for Composition2 {
             polygon_r: F32::new(0.27, F32Variant::Length),
             polygon_ad: F32::new(0.5, F32Variant::Angle),
             star_k: U32::new(25, 5..=100),
-            star_h: U32::new(12, 3..=5),
+            // 12 was the default, but outside 3..=5 the slider clamped it to 5 on the first
+            // frame, so 5 is what this drawing has always shown
+            star_h: U32::new(5, 3..=5),
             star_r: F32::new(0.22, F32Variant::Length),
             star_ad: F32::new(0.5, F32Variant::Angle),
             n: U32::new(32, 1..=100),
             rr: F32::new(0.9, F32Variant::None(0.7..=1.3)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_star_is_rr_times_the_size_of_the_one_before() {
+        let mut composition = Composition2::default();
+        let first = composition.star_r.get_value();
+        let rr = composition.rr.get_value();
+        let shapes = composition.calculate_shapes();
+
+        for (i, star) in shapes[0].iter().enumerate() {
+            let points = &star[..star.len() - 1]; // the last point closes the star
+            let center = points.iter().fold(Vec2::ZERO, |sum, p| sum + *p) / points.len() as f32;
+            let radius = points[0].distance(center);
+            let expected = first * rr.powi(i as i32);
+            assert!(
+                (radius - expected).abs() < 1e-3 * first,
+                "star {i} has radius {radius}, not {expected}"
+            );
         }
     }
 }

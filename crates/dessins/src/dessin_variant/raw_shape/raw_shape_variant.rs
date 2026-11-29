@@ -1,3 +1,4 @@
+use crate::shapes::{Segment, Shape};
 use nannou::prelude::*;
 
 const HORSE: &[f32] = &[
@@ -124,6 +125,28 @@ impl RawShapeDecoder {
         self.index += 1;
 
         DecodeAction::Continue(point, new_segment)
+    }
+
+    /// Reads the whole drawing from the start, one segment per stroke, with `transform` applied
+    /// to every point.
+    pub fn decode_shape(&mut self, transform: impl Fn(Point2) -> Point2) -> Shape {
+        self.index = 0;
+        let mut shape = Shape::new();
+        let mut segment = Segment::new();
+
+        while let DecodeAction::Continue(point, new_segment) = self.decode_next() {
+            if new_segment && !segment.is_empty() {
+                shape.push(std::mem::take(&mut segment));
+            }
+            segment.push(transform(point));
+        }
+
+        // the last stroke ends at the end of the data, not at a new stroke
+        if !segment.is_empty() {
+            shape.push(segment);
+        }
+
+        shape
     }
 }
 

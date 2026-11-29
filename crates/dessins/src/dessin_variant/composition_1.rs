@@ -65,7 +65,9 @@ impl Default for Composition1 {
             polygon_r: F32::new(0.27, F32Variant::Length),
             polygon_ad: F32::new(0.5, F32Variant::Angle),
             star_k: U32::new(25, 5..=100),
-            star_h: U32::new(12, 3..=5),
+            // 12 was the default, but outside 3..=5 the slider clamped it to 5 on the first
+            // frame, so 5 is what this drawing has always shown
+            star_h: U32::new(5, 3..=5),
             star_r: F32::new(0.22, F32Variant::Length),
             star_ad: F32::new(0.5, F32Variant::Angle),
         }

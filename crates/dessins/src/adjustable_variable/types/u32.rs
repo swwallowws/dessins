@@ -66,7 +66,7 @@ impl AdjustableVariable for U32 {
         let initial_animate = animate;
 
         // add slider
-        let mut changed = add_numeric(ui, &osc_ctx, &name, &mut self.value, self.range.clone());
+        let mut changed = add_numeric(ui, osc_ctx, &name, &mut self.value, self.range.clone());
 
         // add animate checkbox
         ui.checkbox(&mut animate, "animate");
@@ -76,7 +76,7 @@ impl AdjustableVariable for U32 {
             self.value = animation.calculate(time).round() as u32;
 
             // ... add animation params UI elements
-            animation.update_ui(ui, self.value as f32, &name);
+            animation.update_ui(ui, &name, time);
             changed |= true
         }
 

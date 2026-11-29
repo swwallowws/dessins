@@ -15,6 +15,7 @@ pub struct Model {
     points: Shapes,
     // TODO: animate
     pub color: Color,
+    export_status: Option<String>,
 }
 
 impl Model {
@@ -27,6 +28,7 @@ impl Model {
             osc: Osc::default(),
             points: Shapes::new_non_empty(),
             color: Color::srgb(random(), random(), random()),
+            export_status: None,
         }
     }
 
@@ -64,7 +66,7 @@ impl Model {
 
         egui::SidePanel::left("osc and variables").show(ctx, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                add_export_svg_button(ui, &self.points);
+                add_export_svg_button(ui, &self.points, &mut self.export_status);
                 ui.separator();
                 osc_ctx = self.osc.update(ui);
                 ui.separator();

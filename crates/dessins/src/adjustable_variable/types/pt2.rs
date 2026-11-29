@@ -52,7 +52,7 @@ impl AdjustableVariable for Pt2 {
         let x_changed = update(
             &mut self.value.x,
             ui,
-            &osc_ctx,
+            osc_ctx,
             &name_x,
             time,
             &mut self.animation.x,
@@ -60,7 +60,7 @@ impl AdjustableVariable for Pt2 {
         let y_changed = update(
             &mut self.value.y,
             ui,
-            &osc_ctx,
+            osc_ctx,
             &name_y,
             time,
             &mut self.animation.y,
@@ -76,7 +76,7 @@ fn toggle_animation(value: f32, animation: &mut Option<Animation>, time: Time<Vi
         None => {
             let animation = Animation::new(
                 time,
-                AnimationVariant::new_sin(value, 0.1, -1.0 * NP as f32, 1.0 * NP as f32),
+                AnimationVariant::new_sin(value, 0.1, -(NP as f32), NP as f32),
             );
             Some(animation)
         }
@@ -106,7 +106,7 @@ fn update(
         *value = animation.calculate(time);
 
         // ... add animation params UI elements
-        animation.update_ui(ui, *value, name);
+        animation.update_ui(ui, name, time);
         changed |= true
     }
 

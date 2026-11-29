@@ -2,18 +2,19 @@ use crate::{adjustable_variable::types::Context, ui::add_numeric};
 use bevy::reflect::Reflect;
 use nannou::prelude::*;
 use std::collections::HashMap;
-use wavegen::{sawtooth, sine, square, wf, PeriodicFunction, Waveform};
 
+/// A periodic curve between `min` and `max`, worked out directly from the time since the
+/// animation started. `phase` is in cycles: it is where on its period the curve starts.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 pub struct BasicWaveform {
     variant: Variant,
     frequency: f32,
     min: f32,
     max: f32,
-    phase_offset: f32,
+    phase: f32,
 }
 
-#[derive(Clone, Debug, PartialEq, Reflect)]
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
 pub enum Variant {
     Sin,
     Sawtooth,
@@ -21,37 +22,77 @@ pub enum Variant {
     Triangle,
 }
 
+impl Variant {
+    pub const ALL: [Variant; 4] = [
+        Variant::Sin,
+        Variant::Sawtooth,
+        Variant::Square,
+        Variant::Triangle,
+    ];
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Variant::Sin => "sin",
+            Variant::Sawtooth => "sawtooth",
+            Variant::Square => "square",
+            Variant::Triangle => "triangle",
+        }
+    }
+
+    /// The curve's shape at `cycles` into its period, between -1 and 1.
+    fn shape(&self, cycles: f64) -> f32 {
+        let cycles = cycles.rem_euclid(1.0);
+        let value = match self {
+            Variant::Sin => (TAU_F64 * cycles).sin(),
+            Variant::Sawtooth => 2.0 * cycles - 1.0,
+            Variant::Square => {
+                if cycles < 0.5 {
+                    1.0
+                } else {
+                    -1.0
+                }
+            }
+            Variant::Triangle => (TAU_F64 * cycles).sin().asin() * 2.0 / PI_F64,
+        };
+        value as f32
+    }
+
+    /// Where in its period (in cycles) the curve's shape is `shape` (between -1 and 1).
+    fn phase_for(&self, shape: f32) -> f32 {
+        match self {
+            Variant::Sin => shape.asin() / TAU,
+            Variant::Sawtooth => (shape + 1.0) / 2.0,
+            Variant::Square => {
+                if shape >= 0.0 {
+                    0.0
+                } else {
+                    0.5
+                }
+            }
+            Variant::Triangle => shape / 4.0,
+        }
+    }
+}
+
 impl BasicWaveform {
+    /// A curve that starts at `start_value` (a square curve starts at the nearer of its two
+    /// levels).
     pub fn new(variant: Variant, start_value: f32, frequency: f32, min: f32, max: f32) -> Self {
-        let range = max - min;
-
-        if range == 0.0 {
-            return Self {
-                variant,
-                frequency,
-                min,
-                max,
-                phase_offset: 0.0,
-            };
-        }
-
-        let start_value = start_value.clamp(min, max);
-        let normalized_old = (start_value - min) / range;
-        let clamped_old = normalized_old.clamp(-1.0, 1.0);
-        let mut phase_offset = clamped_old.asin();
-        let mid = (min + max) / 2.0;
-
-        if start_value > mid {
-            phase_offset = std::f32::consts::PI - phase_offset;
-        }
-
-        Self {
+        let mut waveform = Self {
             variant,
             frequency,
             min,
             max,
-            phase_offset,
+            phase: 0.0,
+        };
+
+        let range = max - min;
+        if range > 0.0 {
+            let shape = (2.0 * (start_value - min) / range - 1.0).clamp(-1.0, 1.0);
+            waveform.phase = variant.phase_for(shape);
         }
+
+        waveform
     }
 
     pub fn new_from_values(
@@ -65,41 +106,42 @@ impl BasicWaveform {
         Self::new(variant, start_value, *frequency, *min, *max)
     }
 
-    pub(crate) fn calculate(&self, time: Time<Virtual>, start_time: f64) -> f32 {
-        let dt = (time.elapsed_secs_f64() - start_time) as f32;
-        let amplitude = (self.max - self.min) / 2.0;
-        let sample_rate = 1.0 / time.delta_secs();
-        let waveform = match self.variant {
-            Variant::Sin => wf!(
-                f32,
-                sample_rate,
-                sine!(self.frequency, 1.0, self.phase_offset)
-            ),
-            Variant::Sawtooth => wf!(
-                f32,
-                sample_rate,
-                sawtooth!(self.frequency, 1.0, self.phase_offset)
-            ),
-            Variant::Square => wf!(
-                f32,
-                sample_rate,
-                square!(self.frequency, 1.0, self.phase_offset)
-            ),
-            Variant::Triangle => triangle_waveform(self.frequency, sample_rate, self.phase_offset),
-        };
-        let sample_index = (dt * sample_rate) as usize;
-        let value = waveform.iter().nth(sample_index).unwrap_or(0.0);
-        self.min + amplitude * (1.0 + value)
+    pub fn variant(&self) -> Variant {
+        self.variant
     }
 
-    pub(crate) fn update_ui(&mut self, ui: &mut egui::Ui, values: &mut HashMap<String, f32>) {
-        add_numeric(
+    /// The value `elapsed` seconds after the animation started.
+    pub fn value_at(&self, elapsed: f64) -> f32 {
+        let cycles = self.frequency as f64 * elapsed + self.phase as f64;
+        let amplitude = (self.max - self.min) / 2.0;
+        self.min + amplitude * (1.0 + self.variant.shape(cycles))
+    }
+
+    /// Changes the frequency without making the value jump: the phase moves so the curve is
+    /// where it was `elapsed` seconds in.
+    pub fn set_frequency(&mut self, frequency: f32, elapsed: f64) {
+        let shift = (self.frequency as f64 - frequency as f64) * elapsed;
+        self.phase = (self.phase as f64 + shift).rem_euclid(1.0) as f32;
+        self.frequency = frequency;
+    }
+
+    pub(crate) fn update_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        values: &mut HashMap<String, f32>,
+        elapsed: f64,
+    ) {
+        let mut frequency = self.frequency;
+        let changed = add_numeric(
             ui,
             &Context::new(Default::default()),
             "frequency",
-            &mut self.frequency,
+            &mut frequency,
             0.0..=1.0,
         );
+        if changed {
+            self.set_frequency(frequency, elapsed);
+        }
         values.insert("frequency".to_string(), self.frequency);
     }
 
@@ -112,26 +154,9 @@ impl BasicWaveform {
     }
 
     pub(crate) fn name(&self) -> String {
-        match self.variant {
-            Variant::Sin => "sin".to_string(),
-            Variant::Sawtooth => "sawtooth".to_string(),
-            Variant::Square => "square".to_string(),
-            Variant::Triangle => "triangle".to_string(),
-        }
+        self.variant.name().to_string()
     }
 }
 
-fn triangle_waveform(frequency: f32, sample_rate: f32, phase: f32) -> Waveform<f32> {
-    let mut components = Vec::new();
-
-    for k in 0..5 {
-        let harmonic_freq = (2.0 * k as f32 + 1.0) * frequency;
-        let amplitude = 1.0 / ((2.0 * k as f32 + 1.0) * (2.0 * k as f32 + 1.0));
-
-        let sin_wave: PeriodicFunction<f32> = sine!(harmonic_freq, amplitude, phase);
-
-        components.push(sin_wave);
-    }
-
-    Waveform::with_components(sample_rate, components)
-}
+const TAU_F64: f64 = std::f64::consts::TAU;
+const PI_F64: f64 = std::f64::consts::PI;
