@@ -2,6 +2,7 @@ use crate::{
     adjustable_variable::types::Context,
     dessin_with_variables::{DessinVariant, DessinWithVariables},
     export::add_export_svg_button,
+    mic::Mic,
     osc::Osc,
     shapes::{Shapes, WEIGHT},
 };
@@ -12,6 +13,7 @@ use nannou::prelude::*;
 pub struct Model {
     active_dessin: DessinWithVariables,
     osc: Osc,
+    mic: Mic,
     points: Shapes,
     // TODO: animate
     pub color: Color,
@@ -26,6 +28,7 @@ impl Model {
                 variables: variant.get_variables(),
             },
             osc: Osc::default(),
+            mic: Mic::default(),
             points: Shapes::new_non_empty(),
             color: Color::srgb(random(), random(), random()),
             export_status: None,
@@ -69,6 +72,9 @@ impl Model {
                 add_export_svg_button(ui, &self.points, &mut self.export_status);
                 ui.separator();
                 osc_ctx = self.osc.update(ui);
+                ui.separator();
+                // the sound values join the OSC ones: sliders and expressions read both
+                osc_ctx.extend(self.mic.update(ui).iter().map(|(k, v)| (k.clone(), *v)));
                 ui.separator();
                 let res = self.active_dessin.variables.update(ui, &osc_ctx, time);
                 changed |= res.0;

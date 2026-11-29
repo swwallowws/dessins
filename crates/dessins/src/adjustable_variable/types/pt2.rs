@@ -103,10 +103,10 @@ fn update(
 
     if let Some(ref mut animation) = animation {
         // animate and...
-        *value = animation.calculate(time);
+        *value = animation.calculate(time, osc_ctx);
 
         // ... add animation params UI elements
-        animation.update_ui(ui, name, time);
+        animation.update_ui(ui, name, time, osc_ctx);
         changed |= true
     }
 
