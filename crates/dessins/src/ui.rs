@@ -21,7 +21,7 @@ fn numeric<'a, T: egui::emath::Numeric>(
     range: RangeInclusive<T>,
 ) -> egui::Slider<'a> {
     let ctx: HashMapContext<evalexpr::DefaultNumericTypes> =
-        ExpressionF32::evaluatable_ctx(&osc_ctx);
+        ExpressionF32::evaluatable_ctx(osc_ctx);
     egui::Slider::new(value, range)
         .custom_parser(move |str| evalexpr::eval_number_with_context(str, &ctx).ok())
 }
@@ -32,7 +32,7 @@ pub fn float<'a>(
     range: RangeInclusive<f32>,
 ) -> egui::Slider<'a> {
     let mut ctx: HashMapContext<evalexpr::DefaultNumericTypes> =
-        ExpressionF32::evaluatable_ctx(&osc_ctx);
+        ExpressionF32::evaluatable_ctx(osc_ctx);
     ctx.set_value("pi".to_string(), evalexpr::Value::Float(f64::PI()))
         .expect("setting to value of same type each time");
     egui::Slider::new(value, range)

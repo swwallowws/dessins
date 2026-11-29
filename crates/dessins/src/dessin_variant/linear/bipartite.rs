@@ -59,14 +59,13 @@ impl Bipartite {
             let x1 = (i * a.x + (n - i) * b.x) / n;
             let y1 = (i * a.y + (n - i) * b.y) / n;
             outer_segment.push(pt2(x1, y1));
+        }
 
-            for j in 0..=self.n.get_value() {
-                let j = j as f32;
-
-                let x2 = (j * c.x + (n - j) * d.x) / n;
-                let y2 = (j * c.y + (n - j) * d.y) / n;
-                inner_segment.push(pt2(x2, y2));
-            }
+        for j in 0..=self.n.get_value() {
+            let j = j as f32;
+            let x2 = (j * c.x + (n - j) * d.x) / n;
+            let y2 = (j * c.y + (n - j) * d.y) / n;
+            inner_segment.push(pt2(x2, y2));
         }
 
         (outer_segment, inner_segment)
@@ -82,5 +81,18 @@ impl Default for Bipartite {
             c: Pt2::new(pt2((NP as f32) / 2.0, (NP as f32) / -2.0)),
             d: Pt2::new(pt2((NP as f32) / 2.0, (NP as f32) / 2.0)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_outer_point_joins_each_inner_point_once() {
+        let mut bipartite = Bipartite::default();
+        let n = bipartite.n.get_value() as usize;
+        let shapes = bipartite.calculate_shapes();
+        assert_eq!(shapes[0].len(), (n + 1) * (n + 1));
     }
 }

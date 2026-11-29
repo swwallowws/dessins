@@ -1,5 +1,5 @@
-use super::{DecodeAction, RawShapeDecoder};
-use crate::shapes::{sign, Segment, Shape, Shapes, NP};
+use super::RawShapeDecoder;
+use crate::shapes::{sign, Shapes, NP};
 use nannou::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Reflect)]
@@ -69,23 +69,12 @@ impl RawShapeProgram {
 
     fn program_1(&mut self, raw_shape_decoder: &mut RawShapeDecoder) -> Shapes {
         let mut shapes = Shapes::new();
-        let mut shape = Shape::new();
-        let mut segment = Segment::new();
 
-        while let DecodeAction::Continue(read_point, newsegment) = raw_shape_decoder.decode_next() {
-            if newsegment {
-                shape.push(segment);
-                segment = Segment::new();
-            }
-
+        shapes.push(raw_shape_decoder.decode_shape(|read_point| {
             let x = NP as f32 * (read_point.x - 20.0) / 40.0;
             let y = NP as f32 * (read_point.y - 20.0) / 40.0;
-            let point = pt2(x, y);
-
-            segment.push(point);
-        }
-
-        shapes.push(shape);
+            pt2(x, y)
+        }));
 
         shapes
     }
@@ -94,32 +83,15 @@ impl RawShapeProgram {
         let mut shapes = Shapes::new();
 
         for i in 0..=5 {
-            let mut shape = Shape::new();
-            let mut segment = Segment::new();
-
-            raw_shape_decoder.index = 0;
-
             let an = 2.0 * i as f32 * PI / 6.0 + PI / 12.0;
             let co = an.cos();
             let si = an.sin();
 
-            while let DecodeAction::Continue(read_point, newsegment) =
-                raw_shape_decoder.decode_next()
-            {
-                if newsegment {
-                    shape.push(segment);
-                    segment = Segment::new();
-                }
-
+            shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                 let x = co * read_point.x - si * read_point.y;
                 let y = si * read_point.x + co * read_point.y;
-                let (x, y) = (x * NP as f32 / 90.0, y * NP as f32 / 90.0);
-                let point = pt2(x, y);
-
-                segment.push(point);
-            }
-
-            shapes.push(shape);
+                pt2(x * NP as f32 / 90.0, y * NP as f32 / 90.0)
+            }));
         }
 
         shapes
@@ -130,29 +102,13 @@ impl RawShapeProgram {
 
         for i in 0..=5 {
             for j in 0..=1 {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
                 let r = pow(0.5, i as usize);
 
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let x = (1.0 - 2.0 * j as f32) * NP as f32 * read_point.x / 80.0 * r;
                     let y = NP as f32 * (0.5 - r + read_point.y / 80.0 * r);
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(x, y)
+                }));
             }
         }
 
@@ -163,34 +119,18 @@ impl RawShapeProgram {
         let mut shapes = Shapes::new();
 
         for i in 0..=15 {
-            let mut shape = Shape::new();
-            let mut segment = Segment::new();
-
-            raw_shape_decoder.index = 0;
-
             let an = 2.0 * i as f32 * PI / 6.0 + PI / 12.0;
             let co = an.cos();
             let si = an.sin();
             let r = pow(0.87, i as usize);
 
-            while let DecodeAction::Continue(read_point, newsegment) =
-                raw_shape_decoder.decode_next()
-            {
-                if newsegment {
-                    shape.push(segment);
-                    segment = Segment::new();
-                }
-
+            shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                 let x_ = 0.15 + read_point.x / 110.0;
                 let y_ = 0.15 + read_point.y / 110.0;
                 let x = NP as f32 * (r * (co * x_ - si * y_));
                 let y = NP as f32 * (r * (si * x_ + co * y_));
-                let point = pt2(x, y);
-
-                segment.push(point);
-            }
-
-            shapes.push(shape);
+                pt2(x, y)
+            }));
         }
 
         shapes
@@ -201,31 +141,14 @@ impl RawShapeProgram {
 
         for i in 0..=5 {
             for j in 0..pow(2, i as usize) {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
                 let r = pow(0.5, i as usize);
 
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let x = (j as f32 + read_point.x / 40.0) * NP as f32 * r - 0.5 * NP as f32;
                     let y = (2.0 - 2.0 * r) * NP as f32 + read_point.y / 40.0 * NP as f32 * r
                         - 0.9 * NP as f32;
-                    let (x, y) = (x * 0.7, y * 0.7);
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(x * 0.7, y * 0.7)
+                }));
             }
         }
 
@@ -237,27 +160,11 @@ impl RawShapeProgram {
 
         for i in 0..=2 {
             for j in 0..=2 {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let x = NP as f32 * ((read_point.x + j as f32 * 20.0) / 80.0 - 0.5);
                     let y = NP as f32 * ((read_point.y + i as f32 * 20.0) / 80.0 - 0.5);
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(x, y)
+                }));
             }
         }
 
@@ -269,29 +176,11 @@ impl RawShapeProgram {
 
         for i in -4..=4 {
             for j in -abs(i)..=abs(i) {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let xx = (read_point.x + j as f32 * 20.0 - 20.0) / 100.0;
                     let yy = (read_point.y + i as f32 * 20.0 - 20.0) / 100.0;
-                    let x = xx * 0.7 * NP as f32;
-                    let y = yy * 0.7 * NP as f32;
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(xx * 0.7 * NP as f32, yy * 0.7 * NP as f32)
+                }));
             }
         }
 
@@ -303,29 +192,13 @@ impl RawShapeProgram {
 
         for i in -4..=4 {
             for j in -4..=4 {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let xx = (read_point.x + j as f32 * 20.0 - 20.0) / 100.0;
                     let yy = (read_point.y + i as f32 * 20.0 - 20.0) / 100.0;
                     let x = xx * abs(xx) * 0.7 * NP as f32;
                     let y = yy * abs(yy) * 0.7 * NP as f32;
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(x, y)
+                }));
             }
         }
 
@@ -337,19 +210,7 @@ impl RawShapeProgram {
 
         for i in -4..=4 {
             for j in -4..=4 {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let x_ = (read_point.x + j as f32 * 20.0 - 20.0) * NP as f32 / 80.0;
                     let y_ = (read_point.y + i as f32 * 20.0 - 20.0) * NP as f32 / 80.0;
 
@@ -363,15 +224,8 @@ impl RawShapeProgram {
                     let di = di / NP as f32 * 3.0;
                     let di = di / (1.0 + di) * NP as f32 * 0.65;
 
-                    let x = di * an.cos();
-                    let y = di * an.sin();
-
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(di * an.cos(), di * an.sin())
+                }));
             }
         }
 
@@ -383,30 +237,13 @@ impl RawShapeProgram {
 
         for i in -4..=4 {
             for j in -4..=4 {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let xx = (read_point.x + j as f32 * 20.0 - 20.0) / 100.0;
                     let yy = (read_point.y + i as f32 * 20.0 - 20.0) / 100.0;
                     let x = abs(xx).powf(0.7) * sign(xx) * NP as f32 / 2.0;
                     let y = abs(yy).powf(0.7) * sign(yy) * NP as f32 / 2.0;
-
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(x, y)
+                }));
             }
         }
 
@@ -418,19 +255,7 @@ impl RawShapeProgram {
 
         for i in 0..=4 {
             for j in 0..=2 {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let x = NP as f32
                         * (-18.0
                             + (1.0 - 2.0 * (i % 2) as f32) * (7.0 - read_point.x)
@@ -443,12 +268,8 @@ impl RawShapeProgram {
                             + 4.0
                             + 9.0 * i as f32)
                         / 50.0;
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(x, y)
+                }));
             }
         }
 
@@ -460,30 +281,13 @@ impl RawShapeProgram {
 
         for i in 1..=4 {
             for j in 1..=4 {
-                let mut shape = Shape::new();
-                let mut segment = Segment::new();
-
-                raw_shape_decoder.index = 0;
-
-                while let DecodeAction::Continue(read_point, newsegment) =
-                    raw_shape_decoder.decode_next()
-                {
-                    if newsegment {
-                        shape.push(segment);
-                        segment = Segment::new();
-                    }
-
+                shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                     let x =
                         NP as f32 * (read_point.y - 22.5 + 4.0 * i as f32 + 4.0 * j as f32) / 45.0;
                     let y =
                         NP as f32 * (read_point.x - 7.5 - 5.0 * i as f32 + 9.0 * j as f32) / 45.0;
-
-                    let point = pt2(x, y);
-
-                    segment.push(point);
-                }
-
-                shapes.push(shape);
+                    pt2(x, y)
+                }));
             }
         }
 
@@ -494,29 +298,13 @@ impl RawShapeProgram {
         let mut shapes = Shapes::new();
 
         for i in 0..=6 {
-            let mut shape = Shape::new();
-            let mut segment = Segment::new();
-
-            raw_shape_decoder.index = 0;
-
             let k = (0.5).pow(i) as f32;
 
-            while let DecodeAction::Continue(read_point, newsegment) =
-                raw_shape_decoder.decode_next()
-            {
-                if newsegment {
-                    shape.push(segment);
-                    segment = Segment::new();
-                }
-
+            shapes.push(raw_shape_decoder.decode_shape(|read_point| {
                 let x = NP as f32 / 100.0 * read_point.x * k + 0.5 * NP as f32 - NP as f32 * k;
                 let y = NP as f32 / 100.0 * read_point.y * k - 0.5 * NP as f32;
-                let point = pt2(x, y);
-
-                segment.push(point);
-            }
-
-            shapes.push(shape);
+                pt2(x, y)
+            }));
         }
 
         shapes

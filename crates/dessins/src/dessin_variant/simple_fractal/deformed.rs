@@ -60,19 +60,19 @@ impl Deformation {
             .radio_value(self, Deformation::Program7, "oOoOoOo")
             .changed();
         changed |= ui
-            .radio_value(self, Deformation::Program8, "oOoOoOo")
+            .radio_value(self, Deformation::Program8, "oOoOoOoO")
             .changed();
         changed |= ui
-            .radio_value(self, Deformation::Program9, "oOoOoOoO")
+            .radio_value(self, Deformation::Program9, "oOoOoOoOo")
             .changed();
         changed |= ui
-            .radio_value(self, Deformation::Program10, "oOoOoOoOo")
+            .radio_value(self, Deformation::Program10, "oOoOoOoOoO")
             .changed();
         changed |= ui
-            .radio_value(self, Deformation::Program11, "oOoOoOoOoO")
+            .radio_value(self, Deformation::Program11, "oOoOoOoOoOo")
             .changed();
         changed |= ui
-            .radio_value(self, Deformation::Program12, "oOoOoOoOoOo")
+            .radio_value(self, Deformation::Program12, "oOoOoOoOoOoO")
             .changed();
 
         changed
@@ -81,39 +81,6 @@ impl Deformation {
 
 impl Deformed {
     pub fn calculate_shapes(&mut self) -> Shapes {
-        if self.positions.get_value().len() != self.m.get_value() as usize + 1
-            || self.lengths.get_value().len() != self.n.get_value() as usize
-            || self.angles.get_value().len() != self.n.get_value() as usize
-        {
-            match self.deformation {
-                Deformation::Program9
-                | Deformation::Program10
-                | Deformation::Program11
-                | Deformation::Program12 => {
-                    if self.deformation != Deformation::Program9
-                        && self.deformation != Deformation::Program10
-                        && self.deformation != Deformation::Program11
-                        && self.deformation != Deformation::Program12
-                    {
-                        self.set_initials_2();
-                    }
-                }
-                _ => {
-                    if self.deformation != Deformation::Program1
-                        && self.deformation != Deformation::Program2
-                        && self.deformation != Deformation::Program3
-                        && self.deformation != Deformation::Program4
-                        && self.deformation != Deformation::Program5
-                        && self.deformation != Deformation::Program6
-                        && self.deformation != Deformation::Program7
-                        && self.deformation != Deformation::Program8
-                    {
-                        self.set_initials();
-                    }
-                }
-            }
-        }
-
         let deforme_point = match self.deformation {
             Deformation::Program1 => Self::deforme_point_1,
             Deformation::Program2 => Self::deforme_point_2,
@@ -385,6 +352,10 @@ impl Deformed {
         };
 
         dh = dh.powf(3.0);
+        if dh == 0.0 {
+            // the centre: 6π/dh would be infinite and its sine NaN
+            return pt2(0.0, 0.0);
+        }
         angle += PI / 18.0 * (6.0 * PI / dh).sin();
 
         let x = dh * angle.cos() * NP as f32 / 2.0;

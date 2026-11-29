@@ -124,7 +124,7 @@ impl Default for Dragon {
         let ctx = Context::new(&[("n".to_string(), n as f32), ("pi".to_string(), PI)]);
         let a0 = ExpressionF32::new(
             Self::default_a0_expr(),
-            Self::default_l0_expr(),
+            Self::default_a0_expr(),
             ctx,
             Default::default(),
             a0_fn(n),
@@ -139,5 +139,17 @@ impl Default for Dragon {
             p0: Pt2::new(p0_fn()),
             rules: VecU32::new(rules, 0..=1),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_expression_falls_back_to_its_own_default() {
+        let dragon = Dragon::default();
+        assert_eq!(dragon.l0.default_expr(), Dragon::default_l0_expr());
+        assert_eq!(dragon.a0.default_expr(), Dragon::default_a0_expr());
     }
 }

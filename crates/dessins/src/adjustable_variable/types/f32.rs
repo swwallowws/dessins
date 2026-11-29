@@ -60,7 +60,7 @@ impl F32Variant {
             Self::None(range) => range.clone(),
             Self::Angle => -TAU..=TAU,
             Self::Length => 0.0 * np..=1.0 * np,
-            Self::Position => -1.0 * np..=1.0 * np,
+            Self::Position => -np..=np,
         }
     }
 }
@@ -82,7 +82,7 @@ impl F32Variant {
         let initial_animate = animate;
 
         // add slider
-        let mut changed = self.add_with_label(ui, &osc_ctx, &name, value);
+        let mut changed = self.add_with_label(ui, osc_ctx, &name, value);
 
         // add animate checkbox
         ui.checkbox(&mut animate, "animate");
@@ -92,7 +92,7 @@ impl F32Variant {
             *value = animation.calculate(time);
 
             // ... add animation params UI elements
-            animation.update_ui(ui, *value, &name);
+            animation.update_ui(ui, &name, time);
             changed |= true
         }
 
